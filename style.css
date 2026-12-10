@@ -3,3 +3,6 @@ input::placeholder{color:#78877e;opacity:.7;font-weight:400}.banktoggle{backgrou
 
 .bankdrawer[open].closing{animation:bank-slide .2s ease-in reverse both}
 input::placeholder{color:#727d75;opacity:1;font-weight:400}
+
+.bankquestion{cursor:pointer}
+.bankquestion:hover,.bankquestion:focus-within{border-color:#64846a}
