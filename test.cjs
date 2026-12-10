@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict');
+const q=require('./dist/core.js');
+const a=q.extract('12 notebooks per pack. PKR 1,200 per pack. Delivery: PKR 500 per order.');
+assert.deepEqual(a,{units:12,price:1200,fee:500});
+assert.deepEqual(q.total(100,a.units,a.price,a.fee),{packs:9,received:108,cents:1130000});
+const b=q.extract('10 notebooks per pack. PKR 1,100 per pack. Free delivery.');
+assert.equal(q.total(100,b.units,b.price,b.fee).cents,1100000);
+assert.equal(q.extract('Pack of 10. Rs 90 per pack').fee,null);
+assert.equal(q.total(100,10,90,null),null);
+assert.equal(q.total(3,1,1.11,0.01).cents,334);
+console.log('Quote and total checks passed.');
