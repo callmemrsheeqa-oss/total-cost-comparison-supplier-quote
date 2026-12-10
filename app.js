@@ -59,7 +59,7 @@ function loadQuestion(q){
   if(hasInput()&&!confirm('Replace current figures with this practice question?'))return;
   clearForm();el('item').value=q[0];el('qty').value=q[1];cards.replaceChildren();sequence=0;
   q[2].forEach(([units,price,fee],i)=>addCard('Supplier '+String.fromCharCode(65+i),{units,price,fee}));
-  stale();drawer.close();
+  stale();closeBank();
 }
 bankQuestions.forEach((q,i)=>{
   const article=document.createElement('article');article.className='bankquestion';
@@ -71,8 +71,17 @@ bankQuestions.forEach((q,i)=>{
   article.append(heading,prompt,list,btn);el('bankList').append(article);
 });
 el('bankOpen').onclick=()=>drawer.showModal();
-el('bankClose').onclick=()=>drawer.close();
-drawer.addEventListener('click',e=>{if(e.target===drawer){const b=drawer.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)drawer.close();}});
+function closeBank(){
+  if (!drawer.open || drawer.classList.contains('closing')) return;
+  const finish = () => { drawer.close(); drawer.classList.remove('closing'); };
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { finish(); return; }
+  drawer.classList.add('closing');
+  const animations = drawer.getAnimations();
+  Promise.allSettled(animations.map(animation => animation.finished)).then(finish);
+}
+el('bankClose').onclick=closeBank;
+drawer.addEventListener('cancel',event=>{event.preventDefault();closeBank();});
+drawer.addEventListener('click',e=>{if(e.target===drawer){const b=drawer.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closeBank();}});
 el('reset').onclick=()=>{if(!hasInput()||confirm('Clear current figures?'))clearForm();};
 el('add').onclick=()=>{const card=addCard();card.querySelector('.name').focus();};
 el('form').oninput=stale;
