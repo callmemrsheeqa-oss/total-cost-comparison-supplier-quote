@@ -7,3 +7,7 @@ assert.equal(q.total(3,1,1.11,0.01).cents,334);
 assert.equal(q.total(100,0,90,0),null);
 assert.equal(q.total(100,10,90,-1),null);
 console.log('Direct-entry total checks passed.');
+assert.equal(q.total(75,5,14500,1800,5,500).cents,20892500);
+assert.equal(q.total(3,2,10.05,2.25,12.5,1.11).cents,2095);
+assert.equal(q.total(1,1,50,7,100,3).cents,1000);
+assert.equal(q.total(1,1,10,0,101),null);
