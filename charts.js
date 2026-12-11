@@ -20,6 +20,7 @@ function renderQuoteCharts(quantity, offers) {
   function row(chart, label, value, segments, maximum, note) {
     const group = node('div', undefined, 'quoteRow');
     const labels = node('div', undefined, 'quoteLabels');
+    group.title = label + " · " + value + " · " + note;
     labels.append(node('strong', label), node('span', value));
     const track = node('div', undefined, 'quoteTrack');
     track.setAttribute('aria-hidden', 'true');
@@ -63,15 +64,15 @@ function renderQuoteCharts(quantity, offers) {
 
   if (next) {
     function components(offer) {
-      const {subtotal, discount, delivery, fees} = QuoteMath.breakdown(offer);
-      return [subtotal, -discount, delivery, fees];
+      const {subtotal, discount, delivery, fees, tax} = QuoteMath.breakdown(offer);
+      return [subtotal, -discount, delivery, fees, tax];
     }
     const baseline = components(next);
     const differences = components(best).map((amount, index) => baseline[index] - amount);
     const drivers = figure('What explains the difference?', 'Choosing ' + best.name + ' instead of ' + next.name + (tie ? ' leaves the same final bill.' : ' saves ' + money((next.total.cents - lowest) / 100) + ' overall.'));
     const largest = Math.max(...differences.map(Math.abs));
     if (!largest) drivers.append(node('p', 'Goods, discounts, delivery and other fees all match.'));
-    const labels = ['Goods before discount', 'Discount', 'Delivery', 'Other fees'];
+    const labels = ['Goods before discount', 'Discount', 'Delivery', 'Other fees','Tax'];
     differences.forEach((difference, index) => {
       if (!difference) return;
       const amount = Math.abs(difference);

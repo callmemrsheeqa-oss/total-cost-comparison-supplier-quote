@@ -17,10 +17,10 @@ module.exports = async function handler(req,res) {
       !Array.isArray(offers) || offers.length<2 || offers.length>100) return res.status(400).end();
   const facts=[];
   for (const [i,row] of offers.entries()) {
-    if (!Array.isArray(row) || row.length!==5 || row.some(v=>v!==null && !Number.isFinite(v))) return res.status(400).end();
-    const [units,price,delivery,discount,extra]=row;
+    if (!Array.isArray(row) || ![5,6].includes(row.length) || row.some(v=>v!==null && !Number.isFinite(v))) return res.status(400).end();
+    const [units,price,delivery,discount,extra,tax=0]=row;
     const id='[A'+(i+1)+']';
-    const total=QuoteMath.total(quantity,units,price,delivery,discount,extra);
+    const total=QuoteMath.total(quantity,units,price,delivery,discount,extra,tax);
     if (!total) {
       facts.push({id,missing:['pack size','pack price','delivery'].filter((_,i)=>row[i]===null)});
       continue;
@@ -29,11 +29,12 @@ module.exports = async function handler(req,res) {
     facts.push({id,unitsPerPack:units,packPrice:price,unitPrice:price/units,packs:total.packs,
       received:total.received,surplus:total.received-quantity,subtotal:breakdown.subtotal/100,discountPercent:discount,
       discountAmount:breakdown.discount/100,
-      delivery,otherFees:extra,total:total.cents/100});
+      delivery,otherFees:extra,tax:breakdown.tax/100,total:total.cents/100});
   }
   const ranked=facts.filter(o=>o.total!==undefined).sort((a,b)=>a.total-b.total);
   if (ranked.length<2) return res.status(400).end();
   const messages=[{role:'system',content:rules},{role:'user',content:JSON.stringify({
+    decision:Object.fromEntries(['different','split','missing'].map(k=>[k,req.body.decision?.[k]===true])),
     language, requestedUnits:quantity, offers:facts, ranked:ranked.map(o=>o.id),
     savingsVsNext:Math.round((ranked[1].total-ranked[0].total)*100)/100
   })}];
