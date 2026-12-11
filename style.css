@@ -21,3 +21,9 @@ input::placeholder{color:#727d75;opacity:1;font-weight:400}
 .quoteLabels span{text-align:right;font-variant-numeric:tabular-nums}
 .quoteTrack{display:flex;height:10px;margin:6px 0 2px;overflow:hidden;border-radius:8px;background:#eef1eb}
 .bestBar{background:#277355}.regularBar{background:#7b8d86}.extraBar{background:#a6542e}.surplusBar{background:repeating-linear-gradient(135deg,#a6542e 0 3px,#f4d4ab 3px 6px)}
+
+.unitQuote{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:10px 12px;border-radius:8px;background:#eef5eb;color:#183e32;font-weight:650}
+.unitQuote small{display:block;font-size:.75rem;font-weight:400;color:#46594e}
+.unitRate{font-variant-numeric:tabular-nums;text-align:right}
+.quoteFigure .chartTakeaway{margin:14px 0 0;padding-top:10px;border-top:1px solid #d2dcd3;font-weight:600}
+@media(min-width:720px){#quoteCharts:not(:empty){grid-template-columns:repeat(2,minmax(0,1fr))}}

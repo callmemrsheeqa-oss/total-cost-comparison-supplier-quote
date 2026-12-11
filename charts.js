@@ -46,6 +46,21 @@ function renderQuoteCharts(quantity, offers) {
   const pending = offers.filter(offer => !offer.total);
   if (pending.length) bills.append(node('p', 'Ranking is provisional. Awaiting details from ' + pending.map(o => o.name).join(', ') + '.'));
 
+  const rates = complete.map(offer => ({offer, rate: quotedRate(offer.price, offer.units)}))
+    .sort((a, b) => a.rate - b.rate);
+  const lowestRate = rates[0].rate;
+  const highestRate = rates[rates.length - 1].rate;
+  const rateChart = figure('What does one unit cost?', 'Pack price divided by units in the pack, before discount and fees. Shorter is cheaper.');
+  for (const {offer, rate} of rates) {
+    row(rateChart, offer.name, formatRate(rate), [[rate, rate === lowestRate ? 'bestBar' : 'regularBar']], highestRate,
+      money(offer.price) + ' ÷ ' + offer.units.toLocaleString() + ' units');
+  }
+  const cheapestRates = rates.filter(entry => entry.rate === lowestRate);
+  const cheapestBills = complete.filter(offer => offer.total.cents === lowest);
+  if (complete.length > 1 && cheapestRates.length === 1 && cheapestBills.length === 1 && cheapestRates[0].offer !== best) {
+    rateChart.append(node('p', cheapestRates[0].offer.name + ' has the lowest unit price. For the ' + quantity.toLocaleString() + ' units you need, ' + best.name + ' has the lowest final bill.', 'chartTakeaway'));
+  }
+
   if (next) {
     function components(offer) {
       const goods = offer.total.packs * Math.round(offer.price * 100);
@@ -62,7 +77,7 @@ function renderQuoteCharts(quantity, offers) {
     differences.forEach((difference, index) => {
       if (!difference) return;
       const amount = Math.abs(difference);
-      row(drivers, labels[index], money(amount / 100), [[amount, difference > 0 ? 'bestBar' : 'extraBar']], largest,
+      row(drivers, labels[index], (difference > 0 ? '− ' : '+ ') + money(amount / 100), [[amount, difference > 0 ? 'bestBar' : 'extraBar']], largest,
         difference > 0 ? 'Reduces your bill' : 'Adds to your bill');
     });
   }

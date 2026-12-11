@@ -1,6 +1,14 @@
 const el = id => document.getElementById(id);
 const cards = el('cards');
 const money = n => 'PKR ' + n.toLocaleString('en-PK',{maximumFractionDigits:2});
+function quotedRate(price, units) {
+  return Number.isFinite(price) && price > 0 && Number.isSafeInteger(units) && units > 0
+    ? price / units : null;
+}
+function formatRate(rate) {
+  if (rate < 0.005) return '< PKR 0.01';
+  return money(rate);
+}
 const numericFields = ['units', 'price', 'fee', 'discount', 'extra'];
 let sequence = 0;
 function stale() {
@@ -19,6 +27,16 @@ function addCard(name='',values={}) {
   card.querySelector('.name').value=name;
   card.querySelector('.name').placeholder='e.g. Supplier '+String.fromCharCode(65+(sequence-1)%26);
   for (const key of numericFields) card.querySelector('.'+key).value=values[key] ?? '';
+  const unitsField = card.querySelector('.units');
+  const priceField = card.querySelector('.price');
+  const rateOutput = card.querySelector('.unitRate');
+  function updateRate() {
+    const rate = quotedRate(priceField.valueAsNumber, unitsField.valueAsNumber);
+    rateOutput.value = rate === null || !priceField.validity.valid ? '—' : formatRate(rate);
+  }
+  unitsField.addEventListener('input', updateRate);
+  priceField.addEventListener('input', updateRate);
+  updateRate();
   card.querySelector('.remove').onclick=()=>{card.remove();stale();};
   cards.append(card);
   return card;
