@@ -12,8 +12,8 @@ function formatRate(rate) {
 const numericFields = ['units', 'price', 'fee', 'discount', 'extra'];
 let sequence = 0;
 let comparedOffers = [];
-const offerTotal = (quantity, {units, price, fee, discount, extra}) =>
-  QuoteMath.total(quantity, units, price, fee, discount, extra);
+const offerTotal = (quantity, {units, price, fee, discount, extra, tax, unconfirmed}) =>
+  unconfirmed ? null : QuoteMath.total(quantity, units, price, fee, discount, extra, tax);
 const rankOffers = (a, b) => (a.total?.cents ?? Infinity) - (b.total?.cents ?? Infinity);
 const number = n => n.toLocaleString('en-PK');
 const cost = cents => money(cents / 100);
@@ -44,7 +44,7 @@ function renderDecision(quantity, valid, winners, pending) {
     return resultItem(offer.name + ' needs ' + number(packs) + ' pack(s) for ' + number(received) +
       ' units (' + (surplus ? number(surplus) + ' extra' : 'exact quantity') + '). ' +
       cost(subtotal) + ' goods − ' + cost(discount) + ' discount + ' + cost(delivery) +
-      ' delivery + ' + cost(fees) + ' other fees = ' + cost(best) + '.');
+      ' delivery + ' + cost(offer.total.taxCents || 0) + ' tax + ' + cost(fees) + ' other fees = ' + cost(best) + '.');
   }));
 }
 
@@ -77,6 +77,7 @@ el('scenarioQty').addEventListener('input', renderScenario);
 el('printReport').onclick = () => window.print();
 function stale() {
   comparedOffers = [];
+  resetAnalysis();
   for (const id of ['decision', 'scenario', 'quoteTable', 'printReport']) el(id).hidden = true;
   el('quoteCharts').replaceChildren();
   resetExplanation();
@@ -90,6 +91,7 @@ function stale() {
 function addCard(name='',values={}) {
   const card=el('card').content.firstElementChild.cloneNode(true);
   sequence++;
+  extendCard(card,values);
   card.querySelector('.name').value=name;
   card.querySelector('.name').placeholder='e.g. Supplier '+String.fromCharCode(65+(sequence-1)%26);
   for (const key of numericFields) card.querySelector('.'+key).value=values[key] ?? '';
@@ -114,8 +116,8 @@ function compare(){
     const units=read('units'),price=read('price'),fee=read('fee');
     const discount = read('discount') || 0;
     const extra = read('extra') || 0;
-    const offer = {units, price, discount, extra, fee, name: c.querySelector('.name').value.trim() || 'Supplier '+(i+1)};
-    return {...offer, total: offerTotal(quantity, offer), missing: !Number.isFinite(units) ? 'Units required' :
+    const offer = {...cardTerms(c), units, price, discount, extra, fee, name: c.querySelector('.name').value.trim() || 'Supplier '+(i+1)};
+    return {...offer, total: offerTotal(quantity, offer), missing: offer.unconfirmed ? 'Confirm imported charges' : !Number.isFinite(units) ? 'Units required' :
       !Number.isFinite(price) ? 'Price required' : !Number.isFinite(fee) ? 'Delivery required' : 'Check figures'};
   });
   offers.sort(rankOffers);
@@ -142,7 +144,8 @@ function compare(){
       breakdown ? cost(breakdown.subtotal) : '—',
       breakdown ? cost(breakdown.discount) + ' (' + o.discount + '%)' : '—',
       Number.isFinite(o.fee) ? money(o.fee) : 'Unknown',
-      money(o.extra),
+      breakdown ? cost(breakdown.tax) : "—",
+      Number.isFinite(o.extra) && !o.unknownExtra ? money(o.extra) : 'Unconfirmed',
       o.total ? cost(o.total.cents) : o.missing
     ]) {
       const td = document.createElement('td');
@@ -152,6 +155,7 @@ function compare(){
     el('rows').append(tr);
   }
   renderQuoteCharts(quantity, offers);
+  updateAnalysis();
   resetExplanation();
   if (valid.length >= 2 && offers.length <= 100) enableExplanation(quantity, offers);
   el('quoteTable').hidden = !offers.length;
@@ -179,15 +183,27 @@ const bankQuestions = [
   ["Footballs", 54, [[6, 8400, 600, 0, 250], [12, 16000, 0, 2, 0]]],
   ["LED classroom lights", 85, [[10, 9200, 800, 2, 100], [5, 4800, 0, 0, 0], [12, 10600, 1200, 3, 400], [8, 7200, 1500, 1, 200]]]
 ];
+bankQuestions.push(
+  ['Mango export cartons',100,[[10,1000,100,0,0],[5,650,0,0,0],[1,160,0,0,0]]],
+  ['Textile yarn cones',72,[[6,5100,200,2,0],[8,6400,450,0,100]]],
+  ['Agricultural fertilizer bags',55,[[5,8900,600,0,100],[10,17500,900,3,0],[1,2000,0,0,50]]],
+  ['Construction tiles',135,[[12,2800,1200,0,0],[10,2350,400,2,0]]],
+  ['Restaurant takeaway boxes',300,[[50,1600,100,0,0],[25,900,0,5,50],[100,3100,300,0,0]]],
+  ['Solar equipment brackets',60,[[4,1800,450,0,0],[10,4200,350,2,0],[5,2050,300,0,0],[2,950,0,0,0]]]
+);
 const drawer=el('bank');
 function hasInput(){return ['item','qty'].some(id=>el(id).value.trim())||[...cards.children].some(c=>['name', ...numericFields].some(k=>c.querySelector('.'+k).value.trim()));}
 function clearForm(){
+  resetScenarioControls();
   HTMLFormElement.prototype.reset.call(el('form'));cards.replaceChildren();sequence=0;addCard();addCard();stale();
   el('summaryLabel').textContent='Lowest total';el('summaryNote').textContent='Enter supplier details to compare.';
 }
 function loadQuestion(q){
+  resetScenarioControls();
+  el('budget').value=Math.ceil(q[1]*q[2][0][1]/q[2][0][0]*1.6);
+  el('deadline').value=8;
   el('item').value=q[0];el('qty').value=q[1];cards.replaceChildren();sequence=0;
-  q[2].forEach(([units,price,fee,discount,extra],i)=>addCard('Supplier '+String.fromCharCode(65+i),{units,price,fee,discount,extra}));
+  q[2].forEach(([units,price,fee,discount,extra],i)=>addCard('Supplier '+String.fromCharCode(65+i),{units,price,fee,discount,extra,...sampleTerms(q,i)}));
   stale();
   el('notice').textContent=q[0]+' loaded. Select Compare quotes.';
   closeBank();

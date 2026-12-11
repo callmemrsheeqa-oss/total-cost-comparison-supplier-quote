@@ -1,1 +1,1 @@
-{"functions":{"api/local_model.py":{"maxDuration":120},"api/explain.js":{"maxDuration":120}}}
+{"functions":{"api/local_model.py":{"maxDuration":120},"api/extract.js":{"maxDuration":120},"api/explain.js":{"maxDuration":120}}}

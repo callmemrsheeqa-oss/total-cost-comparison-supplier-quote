@@ -58,13 +58,13 @@ explainButton.onclick=async ()=>{
   const timer=setTimeout(()=>request.abort(),115000);
   explainButton.disabled=true;
   const urdu = selected === 'Roman Urdu';
-  const summary = verdict(offers, urdu);
+  const summary = verdict(offers, urdu) + decisionContext(urdu);
   title.textContent = urdu ? 'Wazahat tayyar ho rahi hai…' : 'Generating explanation…';
   output.textContent = summary;
   try{
     const response=await fetch(explanationEndpoint,{
       method:'POST',headers:{'Content-Type':'application/json'},signal:request.signal,
-      body:JSON.stringify({quantity,language:selected,offers:offers.map(o=>[o.units,o.price,o.fee,o.discount,o.extra])})});
+      body:JSON.stringify({quantity,decision:decisionFlags(),language:selected,offers:offers.map(o=>[o.units,o.price,o.unconfirmed?null:o.fee,o.discount,o.extra,o.tax])})});
     if(!response.ok) throw Error();
     const {explanation}=await response.json();
     if(typeof explanation!=='string'||!explanation.trim()) throw Error();
