@@ -6,3 +6,8 @@ input::placeholder{color:#727d75;opacity:1;font-weight:400}
 
 .bankquestion{cursor:pointer}
 .bankquestion:hover,.bankquestion:focus-within{border-color:#64846a}
+
+.explanation{margin-top:16px;padding:16px 20px}
+.explainControls{display:flex;align-items:end;flex-wrap:wrap;gap:12px}
+.explainControls select{display:block;margin-top:4px;padding:8px;border:1px solid #b8c5b8;border-radius:7px;background:white;color:inherit;font:inherit}
+#explainTitle:not(:empty){display:block;margin-top:12px}

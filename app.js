@@ -4,6 +4,7 @@ const money = n => 'PKR ' + n.toLocaleString('en-PK',{maximumFractionDigits:2});
 const numericFields = ['units', 'price', 'fee', 'discount', 'extra'];
 let sequence = 0;
 function stale() {
+  resetExplanation();
   el('lowest').textContent = '—';
   el('summaryLabel').textContent = 'Comparison pending';
   el('summaryNote').textContent = 'Compare your updated offers.';
@@ -28,7 +29,7 @@ function compare(){
     const units=read('units'),price=read('price'),fee=read('fee');
     const discount = read('discount') || 0;
     const extra = read('extra') || 0;
-    return {discount,extra,name:c.querySelector('.name').value.trim() || 'Supplier '+(i+1),fee,total:QuoteMath.total(quantity,units,price,fee,discount,extra),missing:!Number.isFinite(units)?'Units required':!Number.isFinite(price)?'Price required':!Number.isFinite(fee)?'Delivery required':'Check figures'};
+    return {units,price,discount,extra,name:c.querySelector('.name').value.trim() || 'Supplier '+(i+1),fee,total:QuoteMath.total(quantity,units,price,fee,discount,extra),missing:!Number.isFinite(units)?'Units required':!Number.isFinite(price)?'Price required':!Number.isFinite(fee)?'Delivery required':'Check figures'};
   });
   offers.sort((a,b)=>(a.total?.cents??Infinity)-(b.total?.cents??Infinity));
   const valid=offers.filter(o=>o.total);
@@ -47,6 +48,8 @@ function compare(){
     }
     el('rows').append(tr);
   }
+  resetExplanation();
+  if (valid.length >= 2) enableExplanation(quantity, offers);
   const saving=valid.length>1 && winners.length===1?' Lowest complete offer saves '+money((valid[1].total.cents-best)/100)+' versus the next offer.':'';
   el('resultnote').textContent=valid.length+' complete offer(s)'+(pending?' · '+pending+' awaiting details.':'.')+saving;
   el('notice').textContent=pending?'Fill missing figures to finish the comparison.':offers.length<2?'Add another complete offer to compare.':'';
@@ -99,7 +102,7 @@ el('bankClose').onclick=closeBank;
 drawer.addEventListener('cancel',event=>{event.preventDefault();closeBank();});
 drawer.addEventListener('click',e=>{if(e.target===drawer){const b=drawer.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closeBank();}});
 el('clearFormButton').onclick=()=>{if(!hasInput()||confirm('Clear current figures?'))clearForm();};
-el('add').onclick=()=>{const card=addCard();card.querySelector('.name').focus();};
+el('add').onclick=()=>{const card=addCard();stale();card.querySelector('.name').focus();};
 el('form').oninput=stale;
 el('form').onsubmit=e=>{e.preventDefault();compare();el('results').scrollIntoView({behavior:'smooth'});};
 clearForm();
