@@ -48,40 +48,69 @@ def complete(messages):
 
 
 def grounded_grammar(best, other, urdu):
-    """Allow the model to compose only clauses supported by verified numeric facts."""
-    def price(value):
-        return 'PKR ' + f'{value:,.2f}'.rstrip('0').rstrip('.')
-    def options(phrases):
-        return '(' + ' | '.join(json.dumps(p) for p in phrases) + ')'
-    # Two independently generated clauses: pricing/pack arithmetic, then the
-    # largest favourable cost component. Wording and clause order are generated.
+    """Let the model select a buyer-facing cause and a supported decision implication."""
+    def wording(english, roman):
+        return roman if urdu else english
+
+    def rule(phrases):
+        return ' | '.join(json.dumps(text) for text in phrases)
+
     a, b = best['id'], other['id']
-    if other['unitPrice'] < best['unitPrice'] and other['surplus']:
-        if urdu:
-            first = [f"{b} ka per-unit rate kam hai, magar {other['packs']} poore packs lene se {other['surplus']} units zyada milte hain",
-                     f"{b} har unit sasti deta hai, lekin poore packs mein {other['received']} units khareedne parte hain"]
-        else:
-            first = [f"{b} has a lower unit price, but buying {other['packs']} whole packs leaves {other['surplus']} extra units",
-                     f"{b} charges less per unit, although its full packs supply {other['received']} units"]
+    components = {
+        'discount': round(100 * (best['discountAmount'] - other['discountAmount'])),
+        'delivery': round(100 * (other['delivery'] - best['delivery'])),
+        'fees': round(100 * (other['otherFees'] - best['otherFees'])),
+        'goods': round(100 * (other['subtotal'] - best['subtotal'])),
+    }
+    driver = max(components, key=components.get)
+    edge = components[driver]
+    gap = round(100 * (other['total'] - best['total']))
+    causes = {
+        'discount': wording(
+            [f"The discount on this order is what helps {a} most.", f"The biggest advantage of choosing {a} is the money you get off the goods."],
+            [f"Is order mein {a} ka sab se bara faida samaan par milne wali chhoot hai.", f"{a} ki offer mein aap ko sab se zyada faida discount se mil raha hai."]),
+        'delivery': wording(
+            [f"Getting the goods to you costs less with {a}.", f"Delivery is where {a} saves you the most on this order."],
+            [f"{a} se samaan mangwane par aap ka delivery ka kharcha kam hota hai.", f"Is order mein {a} se khareedne ka sab se bara faida delivery mein bachat hai."]),
+        'fees': wording(
+            [f"The extra charges on {b}'s quote make it less attractive.", f"With {a}, less of your payment goes toward extra fees."],
+            [f"{b} ki offer mein samaan ke ilawa lagne wali fees aap ka bill barhati hai.", f"{a} se khareedne par aap ko doosri fees kam deni parti hai."]),
+        'goods': wording(
+            [f"Buying enough whole packs to fill your order costs less upfront with {a}.", f"For the quantity you need, {a} charges less for the goods before any discounts or fees."],
+            [f"Aap ko jitna samaan chahiye, us ke poore packs {a} se kam qeemat mein milte hain.", f"Discount aur fees se pehle, aap ki zaroorat ke mutabiq packs khareedna {a} se sasta parta hai."]),
+    }
+    equal_terms = {
+        'discount': ('the same cash discount', 'rupayon mein barabar chhoot'),
+        'delivery': ('the same delivery charge', 'delivery ka barabar kharcha'),
+        'fees': ('the same extra fees', 'barabar izafi fees'),
+        'goods': ('the same price for all the packs before discounts', 'discount se pehle saare packs ki barabar qeemat'),
+    }
+    en, ru = equal_terms[driver]
+    if edge == 0:
+        return 'root ::= ' + rule(wording(
+            ["Neither offer saves you money on this order. You can use delivery time to decide if the suppliers confirm it."],
+            ["Is order par dono ka bill barabar hai. Agar samaan jaldi chahiye to dono se delivery ka waqt pooch kar faisla karein."])) + '\n'
+    if driver == 'discount' and best['discountAmount'] and round(best['discountAmount'] * 100) > gap:
+        difference = round(best['discountAmount'] * 100) - gap
+        money = f"PKR {difference / 100:,.2f}".rstrip('0').rstrip('.')
+        effects = wording(
+            [f"Confirm that the discount applies to your order. Without it, {b} would cost you {money} less if the other terms stay the same."],
+            [f"Order dene se pehle yeh chhoot confirm kar lein. Agar chhoot na mile aur baqi shartein wohi rahein, to {b} se khareedna {money} sasta parega."])
+    elif other['unitPrice'] < best['unitPrice'] and other['surplus'] > best['surplus']:
+        effects = wording(
+            [f"A single unit looks cheaper at {b}, but you have to buy full packs and pay for {other['surplus']} units beyond what you need."],
+            [f"{b} ka aik piece sasta lagta hai, lekin poore packs lene parte hain. Is liye aap apni zaroorat se {other['surplus']} zyada pieces ke paise bhi dete hain."])
+    elif edge >= gap:
+        outcome = wording(["both offers would cost the same" if edge == gap else f"{b} would cost less"],
+                          ["dono ka bill barabar hota" if edge == gap else f"{b} se khareedna sasta parta"])[0]
+        effects = wording(
+            [f"If both quotes had {en} and everything else stayed the same, {outcome}."],
+            [f"Agar dono offers mein {ru} hoti aur baqi shartein wohi rehtin, to {outcome}."])
     else:
-        first = ([f"{a} ke {best['packs']} packs se {best['received']} units milte hain",
-                  f"{a} se order poora karne ke liye {best['packs']} packs chahiye"]
-                 if urdu else [f"{a} supplies {best['received']} units in {best['packs']} whole packs",
-                               f"The order requires {best['packs']} full packs from {a}"])
-    components = [('delivery', 'delivery', 'delivery'), ('otherFees', 'other fees', 'doosri fees'),
-                  ('subtotal', 'goods before discounts', 'discount se pehle samaan')]
-    drivers = [(other[k]-best[k], k, en, ru) for k,en,ru in components]
-    drivers.append((best['discountAmount']-other['discountAmount'], 'discountAmount', 'discount', 'discount'))
-    advantage, key, en, ru = max(drivers)
-    bv, ov = price(best[key]), price(other[key])
-    if key == 'discountAmount' and advantage > 0:
-        second = ([f"{a} ka discount {bv} hai aur {b} ka {ov}", f"{a} par {bv} ki chhoot milti hai jabke {b} par {ov}"]
-                  if urdu else [f"{a} receives a {bv} discount versus {ov} for {b}",f"The discount is {bv} for {a} and {ov} for {b}"])
-    else:
-        second = ([f"{ru} ki raqam {a} ke liye {bv} aur {b} ke liye {ov} hai",f"{a} ke liye {ru} ka kharcha {bv} hai, jabke {b} ka {ov} hai"]
-                  if urdu else [f"The cost of {en} is {bv} for {a} and {ov} for {b}",f"{a} costs {bv} for {en}, compared with {ov} for {b}"])
-    return ('root ::= (first ". " second | second ". " first) "."\nfirst ::= ' +
-            options(first) + '\nsecond ::= ' + options(second) + '\n')
+        effects = wording(
+            [f"Even if both suppliers offered {en}, the other terms together would still favour {a}."],
+            [f"Agar dono offers mein {ru} ho, tab bhi baqi shartein mila kar {a} ka bill kam rahega."])
+    return 'root ::= cause " " effect\ncause ::= ' + rule(causes[driver]) + '\neffect ::= ' + rule(effects) + '\n'
 
 
 class handler(BaseHTTPRequestHandler):
