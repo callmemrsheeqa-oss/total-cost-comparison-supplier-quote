@@ -11,3 +11,13 @@ input::placeholder{color:#727d75;opacity:1;font-weight:400}
 .explainControls{display:flex;align-items:end;flex-wrap:wrap;gap:12px}
 .explainControls select{display:block;margin-top:4px;padding:8px;border:1px solid #b8c5b8;border-radius:7px;background:white;color:inherit;font:inherit}
 #explainTitle:not(:empty){display:block;margin-top:12px}
+
+#quoteCharts:not(:empty){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px;margin-bottom:18px}
+.quoteFigure{margin:0;min-width:0;padding:18px;border:1px solid #d2dcd3;border-radius:14px;background:white;overflow-wrap:anywhere}
+.quoteFigure h3{margin:0 0 5px;font-size:1.06rem;color:#183e32}
+.quoteFigure figcaption,.quoteFigure small,.quoteFigure p{font-size:.82rem;line-height:1.45;color:#46594e}
+.quoteRow{margin-top:15px}
+.quoteLabels{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:.88rem}
+.quoteLabels span{text-align:right;font-variant-numeric:tabular-nums}
+.quoteTrack{display:flex;height:10px;margin:6px 0 2px;overflow:hidden;border-radius:8px;background:#eef1eb}
+.bestBar{background:#277355}.regularBar{background:#7b8d86}.extraBar{background:#a6542e}.surplusBar{background:repeating-linear-gradient(135deg,#a6542e 0 3px,#f4d4ab 3px 6px)}

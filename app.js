@@ -4,6 +4,7 @@ const money = n => 'PKR ' + n.toLocaleString('en-PK',{maximumFractionDigits:2});
 const numericFields = ['units', 'price', 'fee', 'discount', 'extra'];
 let sequence = 0;
 function stale() {
+  el('quoteCharts').replaceChildren();
   resetExplanation();
   el('lowest').textContent = '—';
   el('summaryLabel').textContent = 'Comparison pending';
@@ -48,6 +49,7 @@ function compare(){
     }
     el('rows').append(tr);
   }
+  renderQuoteCharts(quantity, offers);
   resetExplanation();
   if (valid.length >= 2) enableExplanation(quantity, offers);
   const saving=valid.length>1 && winners.length===1?' Lowest complete offer saves '+money((valid[1].total.cents-best)/100)+' versus the next offer.':'';
