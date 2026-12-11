@@ -6,12 +6,78 @@ function quotedRate(price, units) {
     ? price / units : null;
 }
 function formatRate(rate) {
-  if (rate < 0.005) return '< PKR 0.01';
+  if (rate > 0 && rate < 0.005) return '< PKR 0.01';
   return money(rate);
 }
 const numericFields = ['units', 'price', 'fee', 'discount', 'extra'];
 let sequence = 0;
+let comparedOffers = [];
+const offerTotal = (quantity, {units, price, fee, discount, extra}) =>
+  QuoteMath.total(quantity, units, price, fee, discount, extra);
+const rankOffers = (a, b) => (a.total?.cents ?? Infinity) - (b.total?.cents ?? Infinity);
+const number = n => n.toLocaleString('en-PK');
+const cost = cents => money(cents / 100);
+const offerNames = offers => offers.map(offer => offer.name).join(', ');
+function resultItem(text) {
+  const li = document.createElement('li');
+  li.textContent = text;
+  return li;
+}
+
+function renderDecision(quantity, valid, winners, pending) {
+  const best = valid[0].total.cents;
+  const highest = valid[valid.length - 1].total.cents;
+  el('metricTotal').textContent = cost(best);
+  el('metricSavings').textContent = valid.length > 1 ? cost(highest - best) : '—';
+  el('metricSuppliers').textContent = number(valid.length) + ' of ' + number(valid.length + pending);
+  el('metricUnit').textContent = formatRate(best / 100 / quantity);
+  el('recommendationTitle').textContent = winners.length > 1 ? 'Joint lowest-cost suppliers' :
+    valid.length > 1 ? 'Recommended supplier · ' + winners[0].name : 'Complete quote · ' + winners[0].name;
+  el('recommendationNote').textContent = pending
+    ? 'Provisional result. ' + number(pending) + ' quote(s) need complete figures before a final decision.'
+    : winners.length > 1 ? 'These suppliers share the lowest total of ' + cost(best) + '.'
+    : valid.length === 1 ? 'Add another complete quote to compare suppliers.' : '';
+  el('recommendationList').replaceChildren(...winners.map(offer => {
+    const {subtotal, discount, delivery, fees} = QuoteMath.breakdown(offer);
+    const {packs, received} = offer.total;
+    const surplus = received - quantity;
+    return resultItem(offer.name + ' needs ' + number(packs) + ' pack(s) for ' + number(received) +
+      ' units (' + (surplus ? number(surplus) + ' extra' : 'exact quantity') + '). ' +
+      cost(subtotal) + ' goods − ' + cost(discount) + ' discount + ' + cost(delivery) +
+      ' delivery + ' + cost(fees) + ' other fees = ' + cost(best) + '.');
+  }));
+}
+
+function renderScenario() {
+  const quantity = el('scenarioQty').valueAsNumber;
+  const summary = el('scenarioSummary');
+  const totals = el('scenarioTotals');
+  totals.replaceChildren();
+  if (!Number.isSafeInteger(quantity) || quantity < 1) {
+    summary.textContent = 'Enter a positive whole number of units.';
+    return;
+  }
+  const ranked = comparedOffers.map(offer => ({...offer, total: offerTotal(quantity, offer)}))
+    .filter(offer => offer.total).sort(rankOffers);
+  if (!ranked.length) {
+    summary.textContent = 'No quote can be calculated for this quantity.';
+    return;
+  }
+  const lowest = ranked[0].total.cents;
+  const winners = ranked.filter(offer => offer.total.cents === lowest);
+  const pending = comparedOffers.length - ranked.length;
+  summary.textContent = (winners.length > 1 ? 'Joint lowest: ' : 'Lowest complete quote: ') +
+    offerNames(winners) + ' at ' + cost(lowest) + ' for ' + number(quantity) + ' units.' +
+    (pending ? ' Provisional · ' + number(pending) + ' quote(s) could not be calculated.' : '');
+  totals.replaceChildren(...ranked.map(offer => resultItem(offer.name + ' · ' + cost(offer.total.cents) +
+    ' · ' + number(offer.total.packs) + ' pack(s) · ' + number(offer.total.received - quantity) + ' extra units')));
+}
+
+el('scenarioQty').addEventListener('input', renderScenario);
+el('printReport').onclick = () => window.print();
 function stale() {
+  comparedOffers = [];
+  for (const id of ['decision', 'scenario', 'quoteTable', 'printReport']) el(id).hidden = true;
   el('quoteCharts').replaceChildren();
   resetExplanation();
   el('lowest').textContent = '—';
@@ -48,30 +114,57 @@ function compare(){
     const units=read('units'),price=read('price'),fee=read('fee');
     const discount = read('discount') || 0;
     const extra = read('extra') || 0;
-    return {units,price,discount,extra,name:c.querySelector('.name').value.trim() || 'Supplier '+(i+1),fee,total:QuoteMath.total(quantity,units,price,fee,discount,extra),missing:!Number.isFinite(units)?'Units required':!Number.isFinite(price)?'Price required':!Number.isFinite(fee)?'Delivery required':'Check figures'};
+    const offer = {units, price, discount, extra, fee, name: c.querySelector('.name').value.trim() || 'Supplier '+(i+1)};
+    return {...offer, total: offerTotal(quantity, offer), missing: !Number.isFinite(units) ? 'Units required' :
+      !Number.isFinite(price) ? 'Price required' : !Number.isFinite(fee) ? 'Delivery required' : 'Check figures'};
   });
-  offers.sort((a,b)=>(a.total?.cents??Infinity)-(b.total?.cents??Infinity));
+  offers.sort(rankOffers);
+  comparedOffers = offers;
   const valid=offers.filter(o=>o.total);
   const best=valid[0]?.total.cents;
   const winners=valid.filter(o=>o.total.cents===best);
   const pending=offers.length-valid.length;
   el('summaryLabel').textContent=pending?'Lowest complete offer':'Lowest total';
   el('lowest').textContent=best===undefined?'—':money(best/100);
-  el('summaryNote').textContent=valid.length ? (winners.length>1?'Tied: ':'')+winners.map(o=>o.name).join(', ')+' · '+quantity+' '+el('item').value : 'Enter a complete offer.';
+  el('summaryNote').textContent=valid.length ? (winners.length>1?'Tied: ':'')+offerNames(winners)+' · '+number(quantity)+' units' : 'Enter a complete offer.';
   el('rows').replaceChildren();
   for(const o of offers){
     const tr=document.createElement('tr');
     if(o.total && o.total.cents===best) tr.className='winner';
-    for(const v of [o.name,o.total?.packs??'—',o.total?.received??'—',o.discount+'%',money(o.extra),Number.isFinite(o.fee)?money(o.fee):'Unknown',o.total?money(o.total.cents/100):o.missing]){
-      const td=document.createElement('td');td.textContent=v;tr.append(td);
+    const breakdown = o.total ? QuoteMath.breakdown(o) : null;
+    const supplier = document.createElement('th');
+    supplier.scope = 'row';
+    supplier.textContent = o.name + (tr.className === 'winner' ? winners.length > 1 ? ' · Joint lowest' : ' · Lowest' : '');
+    tr.append(supplier);
+    for (const value of [
+      o.total ? number(o.total.packs) : '—',
+      o.total ? number(o.total.received) : '—',
+      breakdown ? cost(breakdown.subtotal) : '—',
+      breakdown ? cost(breakdown.discount) + ' (' + o.discount + '%)' : '—',
+      Number.isFinite(o.fee) ? money(o.fee) : 'Unknown',
+      money(o.extra),
+      o.total ? cost(o.total.cents) : o.missing
+    ]) {
+      const td = document.createElement('td');
+      td.textContent = value;
+      tr.append(td);
     }
     el('rows').append(tr);
   }
   renderQuoteCharts(quantity, offers);
   resetExplanation();
-  if (valid.length >= 2) enableExplanation(quantity, offers);
+  if (valid.length >= 2 && offers.length <= 100) enableExplanation(quantity, offers);
+  el('quoteTable').hidden = !offers.length;
+  el('printReport').hidden = !valid.length;
+  el('decision').hidden = !valid.length;
+  el('scenario').hidden = !valid.length;
+  if (valid.length) {
+    renderDecision(quantity, valid, winners, pending);
+    el('scenarioQty').value = quantity;
+    renderScenario();
+  }
   const saving=valid.length>1 && winners.length===1?' Lowest complete offer saves '+money((valid[1].total.cents-best)/100)+' versus the next offer.':'';
-  el('resultnote').textContent=valid.length+' complete offer(s)'+(pending?' · '+pending+' awaiting details.':'.')+saving;
+  el('resultnote').textContent = el('item').value.trim() + ' · ' + number(quantity) + ' required units · ' + valid.length + ' complete offer(s)'+(pending?' · '+pending+' awaiting details.':'.')+saving;
   el('notice').textContent=pending?'Fill missing figures to finish the comparison.':offers.length<2?'Add another complete offer to compare.':'';
 }
 const bankQuestions = [
@@ -124,5 +217,27 @@ drawer.addEventListener('click',e=>{if(e.target===drawer){const b=drawer.getBoun
 el('clearFormButton').onclick=()=>{if(!hasInput()||confirm('Clear current figures?'))clearForm();};
 el('add').onclick=()=>{const card=addCard();stale();card.querySelector('.name').focus();};
 el('form').oninput=stale;
-el('form').onsubmit=e=>{e.preventDefault();compare();el('results').scrollIntoView({behavior:'smooth'});};
+function showResults() {
+  el('results').scrollIntoView({behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+}
+el('loadDemo').onclick = () => {
+  if (hasInput() && !confirm('Replace current figures with the demo comparison?')) return;
+  loadQuestion(bankQuestions[3]);
+  compare();
+  el('scenarioQty').value = 96;
+  renderScenario();
+  el('resultsHeading').setAttribute('tabindex', '-1');
+  el('resultsHeading').focus({preventScroll: true});
+  showResults();
+};
+el('form').onsubmit = event => {
+  event.preventDefault();
+  if (!el('item').value.trim() || !Number.isSafeInteger(el('qty').valueAsNumber)) {
+    el('notice').textContent = 'Enter an item and a valid whole-number quantity.';
+    (el('item').value.trim() ? el('qty') : el('item')).focus();
+    return;
+  }
+  compare();
+  showResults();
+};
 clearForm();

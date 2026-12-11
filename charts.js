@@ -63,10 +63,8 @@ function renderQuoteCharts(quantity, offers) {
 
   if (next) {
     function components(offer) {
-      const goods = offer.total.packs * Math.round(offer.price * 100);
-      const delivery = Math.round(offer.fee * 100);
-      const fees = Math.round(offer.extra * 100);
-      return [goods, offer.total.cents - goods - delivery - fees, delivery, fees];
+      const {subtotal, discount, delivery, fees} = QuoteMath.breakdown(offer);
+      return [subtotal, -discount, delivery, fees];
     }
     const baseline = components(next);
     const differences = components(best).map((amount, index) => baseline[index] - amount);
@@ -81,7 +79,7 @@ function renderQuoteCharts(quantity, offers) {
         difference > 0 ? 'Reduces your bill' : 'Adds to your bill');
     });
   }
-  const units = figure('How much will you receive?', 'You need ' + quantity.toLocaleString() + ' units. Green covers your order. Stripes show extra units from whole packs.');
+  const units = figure('How much will you receive?', 'You need ' + quantity.toLocaleString() + ' units. Teal covers your order. Stripes show extra units from whole packs.');
   const maxUnits = complete.reduce((max, o) => Math.max(max, o.total.received), quantity);
   for (const offer of complete) {
     const extra = offer.total.received - quantity;

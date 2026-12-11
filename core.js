@@ -11,6 +11,13 @@ const QuoteMath = {
     const cents = goods + Math.round(fee * 100) + Math.round(extra * 100);
     if (!Number.isSafeInteger(cents) || !Number.isSafeInteger(packs * units)) return null;
     return {packs, received:packs * units, cents};
+  },
+  breakdown({total, price, fee, extra}) {
+    const subtotal = total.packs * Math.round(price * 100);
+    const delivery = Math.round(fee * 100);
+    const fees = Math.round(extra * 100);
+    const discount = subtotal - (total.cents - delivery - fees);
+    return {subtotal, discount, delivery, fees};
   }
 };
 if (typeof module !== 'undefined') module.exports = QuoteMath;

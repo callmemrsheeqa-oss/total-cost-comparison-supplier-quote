@@ -1,8 +1,8 @@
 const assert = require('node:assert/strict');
 const handler = require('./api/explain.js');
 
-async function run(language, offers) {
-  const req = {method:'POST', headers:{origin:'https://callmemrsheeqa-oss.github.io'},
+async function run(language, offers, origin = 'https://callmemrsheeqa-oss.github.io') {
+  const req = {method:'POST', headers:{origin},
     body:{language,quantity:100,offers}};
   const res = {setHeader(){}, status(code){this.code=code; return this;},
     json(body){this.body=body;return this;}, end(){return this;}};
@@ -31,8 +31,11 @@ async function run(language, offers) {
       };
       const res=await run(language,[[12,1200,500,0,0],[10,1100,0,0,0],[5,600,null,0,0]]);
       assert.equal(res.code,200);
+      const vercel = await run(language,[[12,1200,500,0,0],[10,1100,0,0,0],[5,600,null,0,0]],'https://caspam-quote-explainer.vercel.app');
+      assert.equal(vercel.code,200);
     }
     assert.equal((await run('English',[[1,100,0,0,0],[1,90,null,0,0]])).code,400);
+    assert.equal((await run('English', [], 'https://example.com')).code,403);
     global.fetch = async()=>{throw Error('Offline');};
     assert.equal((await run('English',[[1,100,0,0,0],[1,100,0,0,0]])).code,503);
   } finally {

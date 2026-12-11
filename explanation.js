@@ -24,6 +24,7 @@ function enableExplanation(quantity,offers){
   panel.hidden=false;
 }
 language.onchange=clearResponse;
+const explanationEndpoint = 'https://caspam-quote-explainer.vercel.app/api/explain';
 
 function verdict(offers,urdu){
   const complete=offers.filter(o=>o.total);
@@ -39,7 +40,10 @@ function verdict(offers,urdu){
   if(pending.length){
     const fields=urdu?['pack ki tadaad','pack ki qeemat','delivery charge']:['pack size','pack price','delivery charge'];
     text+=urdu?' Yeh nateeja aarzi hai. Tasdeeq karein: ':' This result is provisional. Confirm ';
-    text+=pending.map(o=>o.name+' ('+fields.filter((_,i)=>!Number.isFinite([o.units,o.price,o.fee][i])).join(', ')+')').join(', ')+'.';
+    text+=pending.map(o=>{
+      const missing=fields.filter((_,i)=>!Number.isFinite([o.units,o.price,o.fee][i]));
+      return o.name+' ('+(missing.join(', ') || (urdu?'quote ki details':'quote figures'))+')';
+    }).join(', ')+'.';
   }
   return text;
 }
@@ -53,10 +57,12 @@ explainButton.onclick=async ()=>{
   activeRequest=request;
   const timer=setTimeout(()=>request.abort(),115000);
   explainButton.disabled=true;
-  title.textContent='Generating explanation…';
-  const summary=verdict(offers,selected==='Roman Urdu');
+  const urdu = selected === 'Roman Urdu';
+  const summary = verdict(offers, urdu);
+  title.textContent = urdu ? 'Wazahat tayyar ho rahi hai…' : 'Generating explanation…';
+  output.textContent = summary;
   try{
-    const response=await fetch('https://caspam-quote-explainer.vercel.app/api/explain',{
+    const response=await fetch(explanationEndpoint,{
       method:'POST',headers:{'Content-Type':'application/json'},signal:request.signal,
       body:JSON.stringify({quantity,language:selected,offers:offers.map(o=>[o.units,o.price,o.fee,o.discount,o.extra])})});
     if(!response.ok) throw Error();
@@ -67,12 +73,12 @@ explainButton.onclick=async ()=>{
       return offers[Number(i)-1].name;
     });
     if(activeRequest!==request) return;
-    title.textContent='AI explanation';
+    title.textContent=urdu?'AI wazahat':'AI explanation';
     output.textContent=summary+' '+detail;
   }catch{
     if(activeRequest!==request) return;
-    title.textContent='Calculation summary';
-    output.textContent=summary+' '+(selected==='Roman Urdu'?'AI ki wazahat is waqt dastiyab nahi hai.':'The AI explanation is currently unavailable.');
+    title.textContent=urdu?'Hisab ka khulasa':'Calculation summary';
+    output.textContent=summary+' '+(urdu?'AI ki wazahat is waqt dastiyab nahi hai.':'The AI explanation is currently unavailable.');
     explainButton.textContent='Retry explanation';
   }finally{
     clearTimeout(timer);

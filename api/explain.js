@@ -1,10 +1,11 @@
 const QuoteMath = require('../core.js');
-const origin = 'https://callmemrsheeqa-oss.github.io';
+const origins = new Set(['https://callmemrsheeqa-oss.github.io', 'https://caspam-quote-explainer.vercel.app']);
 const model = 'openai/gpt-4.1-mini';
 const rules = `Explain why the first ranked quote costs what it does relative to the second. Return 1-2 short natural sentences in the requested language. Roman Urdu means Urdu in Latin script. Use only the supplied facts. All amounts are PKR. Refer to offers using their exact bracketed identifiers [A1], [A2], etc. Mention the specific cost drivers. If the runner-up has a lower price per unit but buys excess goods in whole packs or pays delivery, explain that. Where tied explain the tradeoff. Use exact supplied figures; do not invent quality, motives, taxes or savings. The page separately displays the verified winner, savings and missing fields. No headings or markdown.`;
 module.exports = async function handler(req,res) {
   res.setHeader('Vary','Origin');
-  if (req.headers.origin !== origin) return res.status(403).end();
+  const origin = req.headers.origin;
+  if (!origins.has(origin)) return res.status(403).end();
   res.setHeader('Access-Control-Allow-Origin',origin);
   res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers','Content-Type');
@@ -24,10 +25,10 @@ module.exports = async function handler(req,res) {
       facts.push({id,missing:['pack size','pack price','delivery'].filter((_,i)=>row[i]===null)});
       continue;
     }
-    const subtotal=total.packs*Math.round(price*100);
+    const breakdown = QuoteMath.breakdown({total, price, fee: delivery, extra});
     facts.push({id,unitsPerPack:units,packPrice:price,unitPrice:price/units,packs:total.packs,
-      received:total.received,surplus:total.received-quantity,subtotal:subtotal/100,discountPercent:discount,
-      discountAmount:(subtotal+Math.round(delivery*100)+Math.round(extra*100)-total.cents)/100,
+      received:total.received,surplus:total.received-quantity,subtotal:breakdown.subtotal/100,discountPercent:discount,
+      discountAmount:breakdown.discount/100,
       delivery,otherFees:extra,total:total.cents/100});
   }
   const ranked=facts.filter(o=>o.total!==undefined).sort((a,b)=>a.total-b.total);
