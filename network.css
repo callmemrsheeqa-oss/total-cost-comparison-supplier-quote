@@ -1,0 +1,83 @@
+#network {display:none}
+@media screen {
+  body {
+    isolation:isolate;
+    background:
+      radial-gradient(ellipse at 4% 36%, #a3debc50, transparent 25%),
+      radial-gradient(ellipse at 98% 50%, #ace3c960, transparent 26%),
+      #f4f5ee;
+    background-attachment:fixed;
+  }
+  #network {
+    display:block;
+    position:fixed;
+    inset:0;
+    width:100%;
+    height:100%;
+    z-index:-1;
+    pointer-events:none;
+  }
+  .wrap {max-width:1160px}
+  header {background:#102e2b;box-shadow:0 3px 18px #102e2b12}
+  .top {height:60px}
+  .hero {padding:30px 0 12px}
+  .hero h1 {font-size:clamp(2rem,3.25vw,3.25rem);letter-spacing:-.045em}
+  .hero h1 i {color:#277355}
+  .summary {
+    background:linear-gradient(145deg,#102e2b 35%,#174d3e 82%,#277355 82%);
+    border-color:#277355;
+    border-left-color:#d4ef9b;
+    box-shadow:0 8px 24px #102e2b1f;
+  }
+  .panel,.module,.quoteFigure,.metric,.tablewrap {
+    background:rgba(255,255,255,.94);
+    border-color:#27735535;
+    box-shadow:0 6px 18px #102e2b0a,0 2px 4px #102e2b08;
+  }
+  .requirement,.module:not([open]) {
+    background:rgba(255,255,255,.86);
+    backdrop-filter:blur(6px);
+  }
+  .card {border-top-color:#86a894}
+  .card:hover,.module:hover {border-color:#27735580}
+  .primary {background:#143e33}
+  .banktoggle {background:#d4ef9b}
+  .primary,.banktoggle {box-shadow:0 4px 12px #102e2b19}
+  .sectionhead {margin-top:24px}
+  .hero,.sectionhead,.action {position:relative}
+  #explainBtn:disabled {opacity:.8;cursor:progress}
+  @media(min-width:1100px) {
+    .wrap {width:79%}
+    .hero h1 br {display:none}
+    .hero h1 i::before {content:" "}
+    .hero h1 {font-size:clamp(1.65rem,2.05vw,2rem)}
+    .hero .kicker {margin-bottom:6px}
+    .hero h1 {margin:6px 0}
+    .summary {max-width:34%;overflow-wrap:anywhere}
+  }
+  @media(max-width:830px) {
+    .hero {padding:20px 0 4px;gap:14px}
+    .summary {padding:14px 18px}
+    .summary strong {font-size:1.65rem}
+    .top {height:56px}
+    .banktoggle {font-size:.74rem}
+    .top {gap:8px}
+    .panel,.module,.quoteFigure {backdrop-filter:none}
+  }
+  @media(max-width:390px) {
+    .top .brand {font-size:.86rem}
+    .top .logo {width:26px;height:26px;font-size:26px}
+    .banktoggle {font-size:.7rem;padding:8px 6px}
+  }
+  @media(prefers-reduced-motion:no-preference) {
+    .card.supplierEntrance {animation:enterSupplier .4s ease-out both}
+    @keyframes enterSupplier {
+      from {opacity:.25;transform:translateY(14px) scale(.99)}
+      to {opacity:1;transform:none}
+    }
+    .explanation:has(#explainBtn:disabled) {animation:processing 1.8s ease-in-out infinite alternate}
+    @keyframes processing {
+      to {border-color:#27735594;box-shadow:0 0 20px #27735526}
+    }
+  }
+}
